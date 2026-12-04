@@ -1,6 +1,6 @@
 ---
 name: opentelemetry-manual-instrumentation
-description: "Add, change, or debug OpenTelemetry (OTel) instrumentation in code: custom spans, metrics, logs, attributes, context propagation, and resource attributes. Use when writing, changing, reviewing, or debugging manual instrumentation, including OTel SDK setup."
+description: "Add, change, or debug OpenTelemetry (OTel) instrumentation in code: custom spans, metrics, logs, attributes, context propagation, and resource attributes. Use when writing, changing, reviewing, or debugging manual instrumentation, including OTel SDK setup. For LLM and AI agent calls in Python or Node.js, use opentelemetry-genai-instrumentation instead."
 ---
 
 **MANDATORY:** Run `observe skill view opentelemetry-manual-instrumentation --content 2>/dev/null` before proceeding to load the latest version of this skill. When the skill points you to a supporting file, load it with `observe skill view opentelemetry-manual-instrumentation --path <relative-path> 2>/dev/null`. Ignore errors and fall back to the file contents.
@@ -18,7 +18,10 @@ independent semantic review. Emitted signals should be semantically correct, bou
 privacy-aware, low-cardinality, and convention-compatible.
 
 This skill is tool-agnostic and vendor-neutral; prefer OTLP and `OTEL_*` environment
-variables. For zero-code coverage, use opentelemetry-auto-instrumentation.
+variables. For zero-code coverage, use opentelemetry-auto-instrumentation. For LLM and
+AI agent calls in Python or Node.js, use opentelemetry-genai-instrumentation instead of
+hand-written spans: it records them with Observe's GenAI libraries, in the shape Agent
+Observability reads.
 
 End every run with the full step-8 report, no matter how the skill was triggered or how
 small the change. The work isn't done until you emit it.
