@@ -61,6 +61,8 @@ uv run opentelemetry-bootstrap -a requirements | uv add --requirement -
 
 If a Dockerfile is present for the app, the bootstrap command must also be part of the image build process.
 
+If the app depends on Observe's GenAI packages (`observe-instrumentation-genai-*`), leave the upstream GenAI instrumentations that bootstrap picks (such as `opentelemetry-instrumentation-openai-v2`) out of every bootstrap run, including the Dockerfile. They conflict with Observe's packages and record the same calls twice.
+
 ## Step-2: Production Deployment with Pre-fork Servers
 
 Pre-fork servers like Gunicorn spawn multiple worker processes. Forking creates inconsistencies in the background threads and locks used by OpenTelemetry SDK components (specifically `PeriodicExportingMetricReader`), which breaks metric export. Traces and logs are unaffected.

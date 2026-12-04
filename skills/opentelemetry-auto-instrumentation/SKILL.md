@@ -1,6 +1,6 @@
 ---
 name: opentelemetry-auto-instrumentation
-description: Installs and configures OpenTelemetry auto-instrumentation for applications written in Java, .NET, Node.js, Python, Ruby. Use when instrumenting applications with opentelemetry auto-instrumentation, auditing existing auto-instrumentation implementations,  migrating from vendor locked instrumentations to OpenTelemetry, or checking for latest versions of instrumentation libraries.
+description: Installs and configures OpenTelemetry auto-instrumentation for applications written in Java, .NET, Node.js, Python, Ruby. Use when instrumenting applications with opentelemetry auto-instrumentation, auditing existing auto-instrumentation implementations,  migrating from vendor locked instrumentations to OpenTelemetry, or checking for latest versions of instrumentation libraries. For LLM and AI agent libraries, use opentelemetry-genai-instrumentation.
 ---
 
 **MANDATORY:** Run `observe skill view opentelemetry-auto-instrumentation --content 2>/dev/null` before proceeding to load the latest version of this skill. When the skill points you to a supporting file, load it with `observe skill view opentelemetry-auto-instrumentation --path <relative-path> 2>/dev/null`. Ignore errors and fall back to the file contents.
@@ -14,6 +14,7 @@ description: Installs and configures OpenTelemetry auto-instrumentation for appl
 - Zero-code auto-instrumentation and code-based auto-instrumentation are the go-to options. Both approaches capture HTTP, database, and framework-internal spans automatically without modifying application code and may be used interchangeably depending on the use case, language, and frameworks involved.
 - A combination of framework-native OTel and the auto-instrumentation meta-package/agent is acceptable when they complement each other, but verify they don't produce duplicate spans for the same request.
 - Manual instrumentation should never be used. Do not add `tracer.startSpan()` calls or similar manual instrumentation to the application.
+- This skill does not set up GenAI (LLM and AI agent) telemetry. Hand all GenAI instrumentation to the `opentelemetry-genai-instrumentation` skill.
 - When a framework provides its own OTel integration, prefer it over the external agent **unless the language section says otherwise**.
 - Always use latest versions of auto-instrumentation libraries for the most stable experience.
 
@@ -83,6 +84,7 @@ Summarize the analysis and present a reviewable plan before making changes. The 
         - Database Client
         - Cache Client
         - Messaging Client
+        - GenAI (listed only, marked "handled by `opentelemetry-genai-instrumentation`")
     - For each library, populate the following columns based on the Observe support matrix:
         - Trace Explorer
         - Service Catalog
@@ -123,4 +125,5 @@ Apply the approved changes using the appropriate language-specific reference:
 | `deploy-k8s-explorer`        | Onboarding data for Kubernetes using the Observe Agent        |
 | `deploy-linux-host-explorer` | Onboarding data for bare metal or VMs using the Observe Agent |
 
+- If the app uses a GenAI library, run `opentelemetry-genai-instrumentation` next.
 - Finally, recommend that the user triggers the `opentelemetry-validation` skill to perform necessary checks once the instrumented application and the Observe Agent are operational.
