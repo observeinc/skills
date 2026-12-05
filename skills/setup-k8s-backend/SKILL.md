@@ -106,7 +106,20 @@ And if traces are relevant:
 observe content tracing view | wrap "observe-content-tracing"
 ```
 
-Report what is already installed. If content commands return empty/null results, nothing is installed yet.
+Report what is already installed.
+
+Check the `observe content kubernetes view` result now, before anything is created. It prints JSON with camelCase fields. Current CLI releases print `otelLogsDatasetId`, `prometheusDatasetId`, `entityDatasetId` and `kubernetesLogsDatasetId`; a CLI that also selects `otelMetricsDatasetId` prints it too.
+
+Content counts as **installed** when the view shows `otelLogsDatasetId` or `entityDatasetId` set. A view that prints nothing, `null`, or only null ids means not installed.
+
+Decide now what Step 3c does with `--prometheus-dataset-id`:
+
+- **Not installed:** send it.
+- **Installed and `otelMetricsDatasetId` is set:** leave it out. Explorer is visibly bound to OTel metrics.
+- **Installed, `prometheusDatasetId` is set and `otelMetricsDatasetId` is not:** send it. The view may hide an OTel binding, because current CLI releases do not print `otelMetricsDatasetId`; the retry in Step 3c handles that case.
+- **Installed and both metrics ids are null or absent:** ambiguous. Either this is OTel-only content with OTel metrics turned off (an OTel-only install reads both ids as null in that state), or its Prometheus id was removed. Ask the user in Step 3a, before anything is created. Leave the id out unless they confirm.
+
+When the Prometheus id is left out, the new logs and entity datasets are still bound, the existing metrics binding is kept, and Step 3a must warn the user.
 
 ---
 
@@ -137,6 +150,10 @@ Backend resources to create:
 
 Proceed? (y/n)
 ```
+
+If Step 2b found installed content with both metrics ids null or absent, ask this before showing the summary: "Kubernetes Explorer content is installed but shows no metrics source. Either it is OTel-only content with OTel metrics turned off, or its Prometheus binding was removed. If I send this cluster's `Kubernetes Explorer/Prometheus` datastream, Prometheus becomes the active metrics source for the whole tenant while OTel metrics are off, and clusters that send metrics over OTLP would stop showing in Explorer. If I leave it out, Explorer stays without a Prometheus source. Should Explorer use this cluster's Prometheus metrics? (y/n, default n)". Send the Prometheus id only if the user answers y. Otherwise treat it as left out.
+
+If the Prometheus id is left out, keep the "Kubernetes Explorer Content" line and add this warning to the summary before asking to proceed: "Explorer keeps its existing metrics binding. If that binding is OTLP metrics, this cluster's metrics only show up in Explorer if its collector sends Kubernetes metrics over OTLP to the bound `Metrics/OpenTelemetry` dataset; the `Kubernetes Explorer/Prometheus` datastream created here will not feed Explorer. Continue?" Do not create datastreams until the user confirms. Tracing content and the ingest token stay in the summary.
 
 ### Step 3b: Create Datastreams
 
@@ -184,7 +201,13 @@ If any creation fails: **stop immediately**, show the error, and ask the user ho
 
 ### Step 3c: Install Content
 
-Install Kubernetes Explorer content using the dataset IDs captured from datastream creation:
+Install Kubernetes Explorer content using the dataset IDs captured from datastream creation. Omitted metrics columns keep their stored values, and logs and entity ids are always accepted, so always run this install: Step 3b may have just created new logs or entity datastreams, and the content has to point at them.
+
+Send `--prometheus-dataset-id` only if Step 2b decided to send it or the user confirmed it in Step 3a. Otherwise run the install with the logs and entity flags only.
+
+If an install that sent the Prometheus id is rejected because the content is bound to OTel metrics, run it once more without `--prometheus-dataset-id`. The Prometheus id was dropped, so once the retry finishes, show the Step 3a warning and ask: "Explorer keeps its existing metrics binding. If that binding is OTLP metrics, this cluster's metrics only show up in Explorer if its collector sends Kubernetes metrics over OTLP to the bound `Metrics/OpenTelemetry` dataset; the `Kubernetes Explorer/Prometheus` datastream created here will not feed Explorer. The datastreams already exist and the CLI cannot delete them. Continue with the remaining setup, or stop here before deploying anything?" Do not continue until the user answers. If they stop, follow "If the user stops" under Error Handling.
+
+If the install fails with an error starting `nothing to do:` (the backend sends `nothing to do: the current content is already up to date`), the content already points at these datasets. Treat that as success and continue with the tracing install and Step 3d. This also applies to the retry; the warning above still applies if the retry dropped the Prometheus id. Any other failure follows the retry, skip or abort handling below.
 
 ```bash
 observe content kubernetes install \
@@ -192,6 +215,8 @@ observe content kubernetes install \
   --prometheus-dataset-id <PROMETHEUS_DATASET_ID> \
   --entity-dataset-id <K8S_ENTITY_DATASET_ID>
 ```
+
+(Drop the `--prometheus-dataset-id` line when Step 2b decided to leave it out.)
 
 If traces were selected, also install tracing content. The tracing install can auto-discover datasets if you omit the flags, but for explicit control pass the IDs:
 
@@ -252,7 +277,7 @@ Do not proceed until the user confirms. If they need to switch to a different sh
 
 ## Phase 4: Summary
 
-After all resources are created, print a complete summary:
+If the run stopped before Step 3d, do not print this summary; follow "If the user stops" under Error Handling. Otherwise, after all resources are created, print a complete summary:
 
 ```
 Backend Setup Complete
@@ -273,6 +298,7 @@ Resources Created:
 
   Content:
     - Kubernetes Explorer Content: installed
+      [If the Prometheus id was left out or dropped on retry: installed, existing metrics binding kept]
     [If traces:]
     - Tracing Content: installed
 
@@ -306,6 +332,23 @@ AskQuestion:
     - id: abort
       label: "Stop here (resources created so far are kept)"
 ```
+
+### If the user stops
+
+This applies to the `abort` option above and to choosing to stop in Step 3c. Do not run any later step, including Step 3d, and do not set `OBSERVE_TOKEN`. Print:
+
+1. The datastreams created so far, each with its ID.
+2. Whether Kubernetes Explorer content was installed, and whether tracing content was installed. If tracing content was not installed, say so even when `Tracing/Span` and `Metrics/OpenTelemetry` exist.
+3. The ingest token state:
+    - Step 3d did not run: the token was not created and no `OBSERVE_TOKEN` is set.
+    - Step 3d ran and the wrapped `observe-ingest-token-create` block shows an `id`: the token was created (give its id and name) and its secret cannot be retrieved again. Then report the export state from the export-status line printed after the block:
+        - "OBSERVE_TOKEN env var set (value hidden from assistant).": `OBSERVE_TOKEN` is set in that shell.
+        - "ERROR: OBSERVE_TOKEN not set — inspect the JSON above.": the export failed and `OBSERVE_TOKEN` is not set.
+        - Neither line is visible: the export state is unknown. Ask the user to check `OBSERVE_TOKEN` in their shell and confirm.
+    - Step 3d ran but the block shows no `id`: the token state is unknown. Ask the user to check the Observe UI for an ingest token named "K8s Explorer - <CLUSTER_NAME>" before creating another.
+4. That the cluster was not deployed.
+
+Do not print the "Resources Created" template from Phase 4 as if setup were complete. Print only what exists: mark each content package as installed or not installed as in item 2, and mark the Ingest Token as in item 3. If this skill was called by `deploy-k8s-explorer`, tell it that setup stopped, so it does not run its Phase 4.
 
 ---
 

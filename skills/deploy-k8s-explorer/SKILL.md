@@ -218,7 +218,9 @@ Pass the following context:
 
 Auth (Phase 2) is already complete — skip the auth steps in setup-k8s-backend and go directly to "Phase 2: Detect Existing State."
 
-After setup-k8s-backend completes, you will have:
+If setup-k8s-backend stopped before its Step 3d (the user chose to stop, or any abort), or if `OBSERVE_TOKEN` was not set, do not run Phase 4. Report what setup-k8s-backend reported: the datastreams created, which content was installed, and whether the ingest token exists. Say the cluster was not deployed.
+
+If setup-k8s-backend completed, you will have:
 
 - All datastream IDs
 - The ingest token minted in the user's shell as `OBSERVE_TOKEN`. Only the token's id and name enter the assistant's context (via the wrapped, `.secret`-stripped metadata block in setup-k8s-backend Phase 3d); the raw secret value does not. Downstream commands in Phase 4 reference the value as `"$OBSERVE_TOKEN"` so the user's shell interpolates it without the assistant ever seeing it.
@@ -294,7 +296,7 @@ Tenant: <CUSTOMER_URL>
 
 Backend Resources Created:
   Datastreams: <list with IDs>
-  Content: Kubernetes Explorer Content (installed)
+  Content: Kubernetes Explorer Content (installed; existing metrics binding kept, if the Prometheus id was left out or dropped on retry)
   Ingest Token: "K8s Explorer - <CLUSTER_NAME>"
 
 Helm Deployment:
