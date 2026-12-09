@@ -192,7 +192,7 @@ If a named subquery contains an earlier syntax or type error, later references t
 
 ## Cross-Dataset Correlation
 
-Correlation tags map the same concept (e.g., "service.name") to the correct OPAL field path in each dataset, even when field names differ. DatasetSearch returns each dataset's mappings in `correlationTags` as `{tag, path: {field, path}}`. Build the OPAL field from `path.field` and `path.path`:
+Correlation tags map the same concept (e.g., "service.name") to the correct OPAL field path in each dataset, even when field names differ. A DatasetSearch `datasetIds` lookup returns each dataset's mappings in `correlationTags` (search hits do not carry them) as `{tag, path: {field, path}}`. Build the OPAL field from `path.field` and `path.path`:
 
 - `path` is a nested key: append it with a dot. `{field: "tags", path: "\"service.name\""}` → `tags."service.name"`.
 - `path` is `""`: the tag sits on the column itself, so use the column alone. `{field: "cluster", path: ""}` → `cluster` (not `cluster.`).

@@ -18,11 +18,11 @@ Only add a visualization when the user explicitly asks for one (chart, graph,
 plot, trend, "show me over time", ranking, single number, scatter, waterfall,
 map, etc.). Otherwise omit it (or pass `null`) to produce a plain table.
 
-When the `o11ySkillBasedVisGen` flag is on, the query-card tool exposes
-`visualizationTemplate` as an opaque object instead of the full structured
-schema. **Do NOT write `visualizationTemplate` from memory** — the exact JSON
-shape is non-obvious and differs per chart type. Instead, read the matching
-per-chart reference below, then JSON-encode an object that conforms to it.
+The query-card tool exposes `visualizationTemplate` as an opaque object
+instead of the full structured schema. **Do NOT write `visualizationTemplate`
+from memory** — the exact JSON shape is non-obvious and differs per chart
+type. Instead, read the matching per-chart reference below, then JSON-encode
+an object that conforms to it.
 
 ## Pick a chart type and read its schema
 

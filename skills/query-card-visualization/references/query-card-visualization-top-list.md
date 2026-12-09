@@ -199,17 +199,17 @@ JSON schema for the `topList` visualizationTemplate object. The `visualizationTe
                             "type": "string"
                         },
                         "order": {
-                            "description": "The sort order for list items. Controls whether items are sorted in ascending or descending order.",
+                            "description": "Visual order of the list from top to bottom. ascending means \"More to less\" (largest first) and is the default. descending means \"Less to more\" (smallest first). These labels are the reverse of a normal value sort because the field orders rank, and rank 1 is the largest value. Always set it explicitly.",
                             "anyOf": [
                                 {
                                     "type": "string",
                                     "const": "descending",
-                                    "description": "Sorts items in descending order. Shows highest values first."
+                                    "description": "Smallest values first, top to bottom (\"Less to more\"). This chart sorts by rank, and rank 1 is the largest value, so descending puts the smallest values at the top."
                                 },
                                 {
                                     "type": "string",
                                     "const": "ascending",
-                                    "description": "Sorts items in ascending order. Shows lowest values first."
+                                    "description": "Largest values first, top to bottom (\"More to less\"). This is the default when order is omitted. This chart sorts by rank, and rank 1 is the largest value, so ascending puts the largest values at the top."
                                 }
                             ]
                         },

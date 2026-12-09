@@ -98,7 +98,7 @@ The `~` operator on a body field leverages a **token index** for fast searches �
 
 ### How to check for token indexes
 
-DatasetSearch returns each dataset's schema in `fieldList`. Find the entry whose `name` is the body field and read its `indexDefs` array. The field is token-indexed only when `indexDefs` contains an entry with `"type": "TokenIndex"`:
+A DatasetSearch `datasetIds` lookup returns each dataset's schema in `fieldList` (search hits do not carry it). Find the entry whose `name` is the body field and read its `indexDefs` array. The field is token-indexed only when `indexDefs` contains an entry with `"type": "TokenIndex"`:
 
     {"name": "message", "type": {"tag": "String"}, "indexDefs": [{"field": "message", "type": "TokenIndex"}]}      ← use ~ for fast search
     {"name": "trace_id", "type": {"tag": "String"}, "indexDefs": [{"field": "trace_id", "type": "EqualityIndex"}]}  ← not a token index, do NOT use ~
