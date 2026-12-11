@@ -400,6 +400,12 @@ Notes:
 Execute an OPAL pipeline against one or more dataset inputs. Always pass
 `--json` so the rows come back as a parseable array.
 
+`observe query` sends OPAL **v2026_09_30**, so `filter status != "ok"`
+keeps rows where `status` is null. A pipeline saved onto a dashboard or
+worksheet that already has an OPAL version compiles as that stored
+version instead. See the null section in `generate-opal` for
+v2021_01_01, which is what a missing stored version compiles as.
+
 ```bash
 # Last hour, default 100 rows
 observe query --input <dataset-id> --pipeline "limit 10" --json

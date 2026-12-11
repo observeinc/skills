@@ -10,7 +10,7 @@
     - All rows from both sides → use `fulljoin`
     - Temporal event sequencing → use `follow` / `follow_not`
 3. Always pick the cheapest join type that works (see cost hierarchy below).
-4. Use `on(local_col = @"input_name".remote_col)` syntax for all join predicates. For multi-key joins, use `and`: `on(col1 = @"input".key1 and col2 = @"input".key2)`. Use `@"input_name".column` for column bindings.
+4. Use `on(local_col = @"input_name".remote_col)` syntax for all join predicates. `on(...)` may combine equalities, inequalities, `and`, and `or` — see [Filter syntax](#filter-syntax-join-predicates-and-link-filters). For multi-key matches, keep `and`: `on(col1 = @"input".key1 and col2 = @"input".key2)`. Use `@"input_name".column` for column bindings.
 5. **Use input names, not dataset IDs.** `@"input_name"` must match the `inputName` from your GetQueryCard `inputs` parameter — never use the raw numeric dataset ID. For example, if your inputs include `{inputName: "customer", datasetId: "41007202"}`, write `@"customer".field`, not `@"41007202".field`. Always quote the reference: `@"input_name"` — bare `@id` fails when the ID is numeric or contains special characters.
 6. **Use exact field names from the joined dataset's schema** — never guess field names on the remote side.
 
@@ -80,6 +80,48 @@ Returns only rows that match on both sides. Adds columns from the right side.
 
 - For Event↔Event joins: simple equality join
 - For Event↔Resource/Interval joins: temporal point-in-interval join
+
+## Filter syntax: join predicates and link filters
+
+### Join predicates — `and`, `or`, and inequalities
+
+`on(...)` is a boolean expression. It may combine equalities, inequalities, `and`, and `or`.
+
+    on(host = @"other".host or ip = @"other".ip)
+    on(status != @"other".status and env = @"other".env)
+
+`= null` / `!= null` test for null. `!=` against a value follows the query's OPAL version — see the null section in SKILL.md. On v2021_01_01 a null operand makes `!=` unknown, so the row does not match. On v2026_09_30 a null operand makes `!=` true. `observe query`, and agent preview, dry-run, and validation of a new card, compile as v2026_09_30. A dashboard or worksheet compiles as the version stored on it. A missing stored version is v2021_01_01.
+
+If that stored version is unknown, do not copy the single-column filter form into `on(...)`. Either side of a join can be null, and `and` binds tighter than `or` (`false or true and false` is `false or (true and false)`). Guard both sides and parenthesize. A v2026 preview will not show a v2021 dashboard dropping the null rows:
+
+    on((is_null(status) or is_null(@"other".status) or status != @"other".status) and env = @"other".env)
+
+Multi-key matches stay `and`. Conjunctive equalities between a default-input column and an `@other` column propagate keys. An `or`, or an inequality, is still a valid relational join and does not propagate keys.
+
+    on(col1 = @"input".key1 and col2 = @"input".key2)   ← multi-key; keys propagate
+    on(host = @"other".host or ip = @"other".ip)        ← valid join; keys do not propagate
+
+`exists` / `not_exists` / `follow` / `follow_not` take the same boolean expressions as bare predicates (no `on(...)`). Multi-key predicates there also use `and`.
+
+### Link filters — `^Link`
+
+A link column (`^LinkName`) names a related resource on the current dataset. Filter that link directly; no join verb is required. The compiler rewrites a link compared to a string into `label(^Link)`. This is independent of the OPAL version. Write the bare link. Do not write `label()` around it.
+
+    filter ^Customer = "Acme"
+    filter ^Customer != "Acme"
+    filter contains(^Customer, "acme")
+    filter starts_with(^Customer, "acme")
+    filter ^Customer ~ /acme/
+
+A resource-instance parameter stays bare and matches the link's primary key, not the label. A null resource parameter matches every row.
+
+    filter ^Customer = $resourceParam
+    filter $resourceParam = ^Customer
+
+An array parameter on a link still goes through `label()`, then the array comparison in [opal-parameters](opal-parameters.md). A null array matches every row:
+
+    filter ^Customer = $customers
+    filter ^Customer != $customers
 
 ## leftjoin — preserve all left-side rows
 
@@ -290,3 +332,6 @@ The only exception is joining two non-temporal results (e.g., two subquery outpu
 - **Joining after `statsby` to a temporal dataset** — Move the join BEFORE `statsby` — after `statsby` the result is non-temporal and cannot `leftjoin`/`fulljoin` with Resource/Interval datasets.
 - **Using `fulljoin` with Event↔non-Event** — `fulljoin` is rejected when exactly one side is Event and the other is not. Use `leftjoin` or `join` instead.
 - **Missing `frame()` on semi-joins** — `exists`/`not_exists`/`follow`/`follow_not` without `frame()` treat the right side as non-temporal within the query window. Provide `frame()` for temporal band matching.
+- **Wrapping a link-label filter in `label()`** — Write `^Customer = "Acme"`, `contains(^Customer, "acme")`, or `^Customer ~ /acme/`. The compiler applies `label()`.
+- **Wrapping `^Link = $resourceParam` in `label()`** — The bare comparison matches the link's primary key. A null resource parameter matches every row.
+- **Using `or` when every join key must match** — Use `and` for multi-key matches so the equalities propagate keys. `or` is a valid join and does not propagate keys.
