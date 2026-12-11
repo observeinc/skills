@@ -36,6 +36,13 @@
 
 Input must be a string — use `string(col)` if variant/object. Always cast leaf values.
 
+Index a JSON string directly to read or filter a field inside it. The compiler wraps the string in `parse_json()`:
+
+    filter string(body.status) = "error"
+    make_col method:string(body["method"])
+
+That implicit `parse_json()` is not accelerable. Write `parse_json(string(col))` yourself, then cast the leaf, when the pipeline must stay accelerable. Variant and object columns are already indexable — do not wrap those in `parse_json()` again.
+
 ### Dot navigation (already-object columns)
 
     make_col region:string(EXTRA.cloud.region)

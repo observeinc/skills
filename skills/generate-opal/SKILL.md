@@ -26,22 +26,22 @@ This skill provides core OPAL guidance for generating valid Observe OPAL pipelin
 
 **MANDATORY: You MUST load references before writing OPAL.** Check this routing table and read every reference file that applies (e.g., `cat /skills/generate-opal/references/opal-logs.md`). If multiple references are listed, read ALL of them — do not skip any. Do NOT write any OPAL pipeline until all matching references are loaded.
 
-OPAL join/lookup/set-operation syntax is non-standard — do NOT rely on SQL knowledge. If the answer requires data from more than one dataset, you MUST read [opal-join-patterns](references/opal-join-patterns.md) before writing any OPAL.
+OPAL join/lookup/set-operation syntax is non-standard — do NOT rely on SQL knowledge. If the answer requires data from more than one dataset, filters a link (`^Link`), or uses `or` inside `on(...)`, you MUST read [opal-join-patterns](references/opal-join-patterns.md) before writing any OPAL.
 If the query builds objects or arrays (`make_object`, `make_array`, `array_agg` of objects, flatten), you MUST read [opal-transforms](references/opal-transforms.md) before writing any OPAL.
 
 - [opal-logs](references/opal-logs.md) — Event/log. Log body filtering, severity levels, structured log parsing, JSON extraction.
 - [opal-metrics](references/opal-metrics.md) — Event/metric. align, aggregate, error rates, throughput, RED metrics, tdigest, histogram, counters, gauges, Prometheus, fill patterns, rolling windows.
 - [opal-spans](references/opal-spans.md) — Interval/otel_span. Latency percentiles, per-span error classification, tracing workflows, dependency tracking.
-- [opal-join-patterns](references/opal-join-patterns.md) — Combining datasets via leftjoin, fulljoin, exists, not_exists, follow, surrounding, union, lookup, lookup_ip_info, update_resource, semi/anti-joins, temporal joins.
+- [opal-join-patterns](references/opal-join-patterns.md) — Combining datasets via leftjoin, fulljoin, exists, not_exists, follow, surrounding, union, lookup, lookup_ip_info, update_resource, semi/anti-joins, temporal joins. Also link filters (`^Link`) and `or` inside `on(...)`, including a single-dataset link filter with no join verb.
 - [opal-transforms](references/opal-transforms.md) — Nested JSON, flatten_leaves, extract_regex, pivot/unpivot, rename_col, drop_col, window functions, `make_object` / `make_array` / `array_agg` of objects. Load whenever the query constructs objects or arrays.
 - [opal-aggregation](references/opal-aggregation.md) — Choosing statsby vs timestats vs timechart vs aggregate, histogram, make_session, entity targeting, entity-vs-event counts, rolling windows, cardinality.
 - [opal-resource-datasets](references/opal-resource-datasets.md) — Resource-kind datasets (pods, nodes, deployments). Duration calculation, state filtering, complementary condition datasets.
 - [opal-duration](references/opal-duration.md) — Duration thresholds, staleness/age calculations, elapsed time, timestamp formatting/parsing.
 - [opal-regex](references/opal-regex.md) — Regex & pattern matching: POSIX ERE rules, match_regex, extract_regex, get_regex, replace_regex, token-indexed vs non-indexed operators.
 - [opal-visualization](references/opal-visualization.md) — User asks for a chart, graph, plot, or trend. Maps chart types to required OPAL output shape.
-- [opal-parameters](references/opal-parameters.md) — Writing OPAL that references a caller-controlled parameter (`$paramId`): the `filter array_contains($paramId, #tag) or is_null($paramId)` line for `tag` / `correlation-tag` parameters, the column comparison and empty guard for `text` / `number` parameters, the `$paramId.<primaryKeyColumn>` match for `resource-input` parameters, the column match for single- and multi-select parameters, their placement, and reuse across queries. Load whenever a query filters by a value the caller controls (e.g. a dashboard picker, a worksheet input, a monitor variable) rather than a literal baked into the pipeline, and only where your own instructions have you write parameter filters in OPAL.
+- [opal-parameters](references/opal-parameters.md) — Writing OPAL that references a caller-controlled parameter (`$paramId`): the array-parameter filter line for `tag` / `correlation-tag` parameters (`filter #tag = $paramId`; a null array matches every row, so do not add `or is_null($paramId)`), the column comparison and empty guard for `text` / `number` parameters, the `$paramId.<primaryKeyColumn>` match for `resource-input` parameters, the column match for single- and multi-select parameters, their placement, and reuse across queries. Load whenever a query filters by a value the caller controls (e.g. a dashboard picker, a worksheet input, a monitor variable) rather than a literal baked into the pipeline, and only where your own instructions have you write parameter filters in OPAL.
 
-When a query touches multiple domains, load ALL applicable references from the index. The ONLY case where no reference is needed is a trivial single-dataset query using only `filter` + `pick_col` with no aggregation, no duration logic, no joins, and no domain-specific patterns. When in doubt, load the reference — it is always safer to load an extra reference than to miss one.
+When a query touches multiple domains, load ALL applicable references from the index. The ONLY case where no reference is needed is a trivial single-dataset query using only `filter` + `pick_col` with no aggregation, no duration logic, no joins, no link filters (`^Link`), and no domain-specific patterns. When in doubt, load the reference — it is always safer to load an extra reference than to miss one.
 
 ---
 
@@ -318,19 +318,33 @@ On Resource inputs, only argumentless `dedup` is allowed.
 
     filter x = "a" or x = "b" or x = "c"
 
-### Filter null semantics — `=` and `!=` drop NULL rows
+### Link filters — `^Link`
 
-Comparisons against NULL return NULL, which `filter` treats as false. Both `filter c = "x"` and `filter c != "x"` exclude rows where `c` is null.
+Write the bare link, for example `filter ^Customer = "Acme"`. The compiler applies `label()`, so do not wrap the link in it. Load [opal-join-patterns](references/opal-join-patterns.md) before writing a link filter or an `or` inside `on(...)`. It covers the string comparisons, resource-instance parameters, and array parameters on a link.
 
-To **keep** null rows with `!=`, OR in an explicit null check (this is the form the UI template emits):
+### Nulls
 
-    filter is_null(c) or c != "x"        ← keeps rows where c is null
+`= null` and `!= null` are the null tests on every OPAL version. The compiler rewrites them to `is_null` / `not is_null`. On a variant column that also includes JSON null. `<`, `>`, `<=`, and `>=` against `null` are not null tests.
 
-To **exclude** null rows explicitly, add `not is_null(c)` — useful after `leftjoin` or `aggregate` where the column may be sparse:
+    filter status = null                ← rows where status is null
+    filter status != null               ← rows where status is present
 
-    filter not is_null(customer_name) and customer_name != "internal"
+Which version compiles the query:
 
-Negated function predicates (`not contains`, `not match_regex`, `not starts_with`) also drop NULLs. Do not invent an `is_null` OR for those unless the user explicitly asked to keep missing values.
+- `observe query`, and agent preview, dry-run, and validation of a new card, compile as **v2026_09_30**.
+- A dashboard or worksheet compiles as the version stored on it. A missing stored version is **v2021_01_01**. Card edits and re-saves keep that version.
+
+Write the `!=` form for the version that will compile the query, not for the other one. If that stored version is unknown, use the form that keeps nulls on both versions. `observe query` and validation compile as v2026, so they will not show that a v2021 dashboard drops those nulls:
+
+    filter is_null(status) or status != "ok"
+
+On **v2021_01_01**, `=` and `!=` against a value both drop null rows. To exclude a value and keep nulls, use the same form.
+
+On **v2026_09_30**, `!=` and `<>` are two-valued, so `filter status != "ok"` keeps nulls when this version is known. The `is_null` guard is redundant here, not an error. `=` still drops nulls. To drop both `"ok"` and null:
+
+    filter status != "ok" and status != null
+
+`not contains`, `not match_regex`, and `not starts_with` drop nulls on both versions. Do not add an `is_null` OR for those unless the user asked to keep missing values.
 
 ### String matching — function syntax, no infix operators
 
