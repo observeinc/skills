@@ -41,9 +41,10 @@ Do this as soon as you know the affected cluster and when the symptom started, b
 
 2. **Establish Timeline**
 
-    - When did the alert first fire?
+    - When did the symptom start? Not only when the alert first fired, and not the earliest row of a bounded query: if the earliest match sits near the start of your query window, widen with a coarse count (for example per day) until the start of the window is quiet, or report "since at least <window start>".
     - Is it still active or has it resolved?
     - Have there been similar alerts recently?
+    - Was this investigated before (a memory or an earlier thread)? An earlier verdict such as "chronic", "known" or "harmless" is a hypothesis dated when it was written: re-run the Phase 2 success-signal check for this firing, and note any fix that was already tried and did not help.
 
 3. **Identify Affected Services**
 
@@ -77,10 +78,17 @@ Do this as soon as you know the affected cluster and when the symptom started, b
         - Latency percentiles (p50, p95, p99)
         - Request volumes and success rates
         - Resource utilization (CPU, memory, disk, network)
+    - Query the success signal of the affected entity: the healthy counterpart of the failing operation (successful completions, throughput, or newest data written) for the same customer, tenant, service or stream the errors name, on the same path. Compare it with the days before the symptom started: the baseline must be a period before the first occurrence in which the signal was healthy. A signal at zero, or degraded, back to the start of your window has no healthy baseline: treat that as a total failure, or as impact unverified if you cannot tell, never as its usual level. State the blast radius from this signal, not from the error count: an entity that fails every attempt can log few errors while its successes fall to zero.
 
 3. **Check for Cascading Failures**
     - Look for correlated alerts on dependent services
     - Check if the issue is propagating upstream or downstream
+
+4. **Before a Dismissal**
+    - This step covers error and failure alerts, where an operation can succeed or fail. Other alert types are outside it and are handled as before.
+    - For these alerts, call the alert isolated, chronic, known, expected or not worth acting on, or recommend muting it, only when the success signal above is at its usual level. A steady or low error rate says nothing about impact, and a total failure is an incident however long it has lasted.
+    - For these alerts, when the success signal is at its usual level and the errors do not reduce it, say the alert is noise and recommend tuning the monitor rather than escalating.
+    - For these alerts, if you cannot find a success signal, or a healthy baseline for it, say the impact is unverified rather than that there is none, and do not dismiss the alert.
 
 ### Phase 3: Hypothesis Generation & Testing
 
@@ -180,6 +188,7 @@ For each hypothesis, gather evidence. Present your findings with:
     - What can be done right now to mitigate the issue?
     - Is a rollback appropriate?
     - Should we scale resources?
+    - Do not recommend a fix that was already tried without effect (in this conversation, an earlier thread, or a memory); say what was tried and what it ruled out.
 
 2. **Short-term Fixes**
 
